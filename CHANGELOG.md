@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.3.0（2026-12-12）Remote-SSH 通过本机 Magpie 推理
+
+修复在 Remote-SSH 窗口能选到 Magpie 模型，发送后却一直等待或报 `ECONNREFUSED 127.0.0.1:<代理端口>` 的问题。远端 Agent Host 现在通过编辑器已有连接把推理请求交给本机，文件和命令仍由远程工作区处理。服务器无需安装 Magpie、复制证书或密钥，也无需配置 SSH 反向端口转发。
+
+### 安装与升级
+
+在本机 Magpie 的 **Plugins** 页面添加以下固定版本地址。
+
+```text
+github:blacker521/magpie-agent-cursor-bridge-enhanced#v0.3.0
+```
+
+1. 从上游切换时，先停止旧桥接并移除旧插件登记。两个版本共用插件名和后台服务，请保留原配置目录。
+2. 在本机完成[初始化](https://github.com/blacker521/magpie-agent-cursor-bridge-enhanced/blob/v0.3.0/README.md#32-安装)，选择模型并启动桥接。已更新插件文件的用户也需要重启桥接。
+3. 在远程 **IDE 窗口**执行 **Developer: Reload Window**，新建对话并发送一条短消息。可在本机桥接控制台的最近调用中确认请求。
+
+### 设置与兼容性
+
+- 连接时将缺省或为 `auto` 的 `cursorAgentHost.remoteInferenceRoute` 设为 `always`，保留已有的 `never` 和 `always`。同时处理默认档案和已关联 SSH 工作区的命名档案。同一档案下的其他远程 IDE 窗口也会受影响。
+- 断开时恢复桥接改过的路由，保留连接期间的手动编辑。回退时先停止桥接，再切回原安装来源和版本，然后重载远程窗口。
+- 适用于支持本机路由的 IDE 右侧 Agent。远程 CLI 和独立 Agents Window 不在本次验证范围内。Private Inference 环境会忽略 `always`。详见[路由与排查](https://github.com/blacker521/magpie-agent-cursor-bridge-enhanced/blob/v0.3.0/README.md#312-remote-ssh-本机路由)。
+- 本 fork 基于[上游 0.2.70 的后续提交](https://github.com/kingchen95272025/magpie-agent-cursor-bridge-enhanced/commit/fcfc69431c08907fcefd1bb0d219fd934e8984fb)。控制台从本仓库检查更新。原生引擎沿用 [0.2.24 的五个平台安装包](https://github.com/kingchen95272025/magpie-agent-cursor-bridge-enhanced/releases/tag/v0.2.69)及原 SHA-256 校验值。
+
+### 验证
+
+- 在 macOS、Grok Build 3.33.23 与 Linux GPU 服务器组成的 Remote-SSH 环境中，右侧 Agent 收到预期回复。本机引擎记录了 HTTP 200、11 个流式事件和 `Completed`。
+- macOS 上执行 `node --test test/*.test.js`，325 项通过，24 项跳过，0 项失败。Windows 和 Linux 桌面端未做本轮实机验证。
+
 ## 0.2.70（一键升级改为后台安装，修复 Release 说明链接）
 
 - **一键升级不再被宿主切换打断**：控制台的升级请求只负责 `git fetch/merge`，随后启动 detached 安装 worker（`control/update-worker.js`）；`setup` 在独立进程里继续执行，不再随 Magpie 插件宿主一起被结束。控制台通过 `GET /api/update/state` 轮询 `update.json` 与 `update.exit`，连接中断时显示「升级进行中」而不是 `Load failed`。

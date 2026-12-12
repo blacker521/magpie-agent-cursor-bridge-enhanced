@@ -1,13 +1,20 @@
-# Grok Build（Cursor）· Magpie Bridge（增强版）
+# Magpie Bridge for Grok Build（Cursor）· Remote-SSH 版
 
-**无需 Grok Build（Cursor）订阅也能用**：本插件把 **Magpie** 中配置的模型与路由组接入 Grok Build 的模型菜单，默认隐藏 Grok Build Auto 入口，保留 Grok Build 原有登录与 Tab 补全；也可开启「显示 Grok Build 官方模型」，让官方模型与 Magpie 模型同时可选。
+用 Remote-SSH 打开 GPU 服务器上的项目时，直接在 IDE 右侧 Agent 选择本机 Magpie 的模型。推理请求通过编辑器现有连接回到本机，读写文件、运行命令仍在服务器上完成。服务器无需安装 Magpie 或保存模型密钥。
 
-- **当前版本**：`0.2.70`（本地增强版）
-- **适配范围**：Grok Build（Cursor）3.28.x ～ 3.33.30（已实测；3.33.30 已验证）；控制台会读取本机实际版本，超出范围时标记「未验证」并建议先运行自检
-- **平台支持**：macOS（Apple Silicon 与 Intel x64，LaunchAgent 守护；Intel 引擎从对应 Release 资产按平台下载）、Windows x64（登录自启动用启动文件夹 VBS，被安全软件拦截时自动回退到 `HKCU` Run 注册表项；控制台的「启动 / 重启」经按需计划任务拉起后台，Magpie 更换插件宿主不会影响桥接；0.2.51 起 Agents Window 通过接管开始菜单启动入口注入代理，控制台支持 Windows 运行态诊断；引擎从 win32-x64 Release 资产按平台下载，无需管理员权限即可常驻；首次信任证书需一次管理员确认）与 Linux x64/arm64（systemd 用户单元守护，引擎从 linux-<arch> Release 资产按平台下载；证书写入 Grok Build `argv.json` 与用户 NSS 库，无需 root；无 systemd 用户实例时回退为分离进程）
-- **与上游的关系**：基于 [nodlles/magpie-agent-cursor-bridge](https://github.com/nodlles/magpie-agent-cursor-bridge) `v0.2.2` 与本机 fork 增补；底层引擎直接使用 [kingchen95272025/cursor-byok-enhanced](https://github.com/kingchen95272025/cursor-byok-enhanced)（其本身基于 [leookun/cursor-byok v1.0.1](https://github.com/leookun/cursor-byok/tree/v1.0.1) 归档版的独立分支），构建时固定克隆其 `engine-0.2.24` 标签，不再对上游打补丁；Linux 适配参考 [Ice0828/magpie-agent-cursor-bridge-linux](https://github.com/Ice0828/magpie-agent-cursor-bridge-linux)
-- **本仓库定位**：公开增强版，GitHub topic 已标记 `magpie-plugin`；可从 Magpie 插件页安装 `github:kingchen95272025/magpie-agent-cursor-bridge-enhanced#v0.2.70`，也支持本机源码安装
-- **变更记录**：[CHANGELOG.md](CHANGELOG.md)
+**[v0.3.0 更新说明](https://github.com/blacker521/magpie-agent-cursor-bridge-enhanced/releases/tag/v0.3.0)** · [安装](#32-安装) · [从上游切换](#37-更新) · [Remote-SSH 设置与排查](#312-remote-ssh-本机路由)
+
+在本机 Magpie 的 **Plugins** 页面添加以下地址。已有上游插件的用户请先阅读[切换步骤](#37-更新)，避免重复登记。
+
+```text
+github:blacker521/magpie-agent-cursor-bridge-enhanced#v0.3.0
+```
+
+启动桥接后，在已打开的远程 IDE 窗口执行 **Developer: Reload Window**，然后新建对话。首次安装还需按[安装说明](#32-安装)完成本机证书初始化。
+
+- **版本与来源**　本 fork 基于 [kingchen95272025 的增强版](https://github.com/kingchen95272025/magpie-agent-cursor-bridge-enhanced/tree/fcfc69431c08907fcefd1bb0d219fd934e8984fb)（插件 0.2.70），从 0.3.0 开始独立发布。控制台检查本仓库的 Release。原生引擎仍为上游的 0.2.24。
+- **验证范围**　Remote-SSH 路由已在 macOS、Grok Build 3.33.23 与 Linux GPU 服务器之间验证。上游记录的本地兼容范围为 3.28.x ～ 3.33.30。
+- **本机平台**　macOS（Apple Silicon、Intel）、Windows x64、Linux x64 / arm64。详见[前置条件](#31-前置条件)和[版本记录](CHANGELOG.md)。
 
 ---
 
@@ -49,6 +56,7 @@ Grok Build 的 Agent / Composer 默认只认自家订阅与官方后端。通过
 | 能力 | 状态 |
 |---|---|
 | Agent / Composer 对话（含流式文本、思考过程） | ✅ |
+| [Remote-SSH 窗口通过本机 Magpie 推理](#312-remote-ssh-本机路由) | ✅ 0.3.0，支持默认档案与命名档案 |
 | 工具调用循环（读写文件、执行命令、MCP） | ✅ |
 | Magpie 模型目录同步（每 15 秒） | ✅ |
 | 模型选择器隐藏 Grok Build Auto（仅桥接目录模式） | ✅ |
@@ -236,19 +244,20 @@ Grok Build 请求里的 `requested_model.model_id` 是桥接生成的 `model_has
 从 Magpie 插件页安装（推荐）——在 **Magpie → Plugins** 添加固定版本地址：
 
 ```text
-github:kingchen95272025/magpie-agent-cursor-bridge-enhanced#v0.2.70
+github:blacker521/magpie-agent-cursor-bridge-enhanced#v0.3.0
 ```
 
-安装后在终端运行一次包内初始化：
+在 macOS 或 Linux 上，安装后在本机终端运行一次包内初始化。Windows 用户可直接打开桥接控制台并点「启动」。
 
 ```sh
 bash "$HOME/.config/magpie/plugins/node_modules/magpie-agent-cursor-bridge/setup.command"
 ```
 
-本机源码安装：
+也可以在 macOS 或 Linux 上从源码安装，二选一即可。
 
 ```sh
-cd <项目目录>
+git clone --depth 1 --branch v0.3.0 https://github.com/blacker521/magpie-agent-cursor-bridge-enhanced.git
+cd magpie-agent-cursor-bridge-enhanced
 bash setup.command
 ```
 
@@ -256,8 +265,8 @@ bash setup.command
 
 1. 校验源码载荷与版本一致性，并按当前平台下载原生引擎（GitHub Release 资产）：用 `integrity.json` 的 `platforms[key]` 做 SHA-256 校验、用 `engineVersion` 校验 `--version`；源码 `bin/` 或 `engine-cache/` 中已有可信引擎时优先复用。离线/镜像安装可把资产放到 `CURSOR_BRIDGE_ENGINE_ASSET_DIR` 指定目录；
 2. 复用已有证书，或在首次安装时生成本机 CA 并完成平台信任：macOS 请求系统授权、Windows 加入本机 Root、Linux 写入 Grok Build `argv.json` 并尽力导入用户 NSS 库；
-3. 把完整版本目录 stage 到 `releases/0.2.46-xxxxxx`；载荷、引擎与运行时都未变化时直接复用已有目录，各平台只保留当前激活的 release；
-4. 把 `~/.local/share/magpie-cursor-bridge` 注册为本地 Magpie 插件；
+3. 把插件、引擎与运行时复制到 `releases/0.3.0-xxxxxx`，内容未变化时复用已有目录。安装器在成功激活后清理旧版本。
+4. 如果 Magpie 中尚未登记本插件，安装器会注册一份本地副本。
 5. 停止旧后台、切换服务定义（LaunchAgent / 启动文件夹或 Run 注册表项 / systemd 用户单元）、启动新后台。
 
 > 首次初始化会下载约 50–80 MB 的当前平台引擎；下载失败时安装器会打印资产 URL 与离线目录提示。引擎按 `engineVersion` 命名缓存，插件升级但引擎未重建时不会重复下载。
@@ -368,13 +377,19 @@ bash setup.command status    # 输出 status.json 原文
 
 ### 3.7 更新
 
+**从上游切换到本 fork**　两个版本共用插件名和后台服务。先在本机控制台停止旧桥接，保留原安装地址以便回退。在 Magpie 的 Plugins 页面移除旧插件登记，再按 [3.2](#32-安装) 添加本 fork 并启动。保留原来的桥接配置目录和本机证书。仅更新上游插件不会切换到本 fork。
+
+**已通过 Magpie 安装本 fork**　将固定版本地址改为目标版本，更新插件后在控制台点「启动」或「重启」。插件文件更新后，正在运行的后台仍会使用原来的代码，直到重新安装或启动。
+
+**已从本 fork 源码安装**　在干净的源码目录中执行以下命令。更新到其他版本时，把两处 `v0.3.0` 换成目标标签。
+
 ```sh
-cd <项目目录>
-bash scripts/build-native.sh      # 重新编译原生桥接（约 3 分钟）
-bash setup.command                # stage 新版本并切换后台
+git fetch origin tag v0.3.0
+git merge --ff-only v0.3.0
+bash setup.command
 ```
 
-只改 Agent / JS 文件不足以替换正在运行的后台，必须重跑 `setup.command`。若 Magpie 提示 agent 已断开，执行 `magpie cursor-bridge group/opus` 重连。
+本版复用原生引擎 0.2.24，无需编译 Rust。更新后在远程 IDE 窗口执行 **Developer: Reload Window**。要回退，先停止本版桥接以恢复原设置，再切回原安装来源和版本，重新启动并重载窗口。
 
 ### 3.8 卸载
 
@@ -823,9 +838,12 @@ let payload = if !request.data_binary.is_empty() {
 
 ### 致谢
 
+- 增强版上游 [kingchen95272025/magpie-agent-cursor-bridge-enhanced](https://github.com/kingchen95272025/magpie-agent-cursor-bridge-enhanced) 提供了本 fork 的基础实现。
+- [Codex & Claude Local Bridge](https://github.com/blacker521/codex-claude-local-bridge) 提供了通过编辑器远程连接使用本机出口的思路。本版使用 Grok Build 内置路由，无需额外安装该扩展。
 - 原生核心：[leookun/cursor-byok](https://github.com/leookun/cursor-byok) v1.0.1（MIT）
 - 底层引擎（独立项目）：[kingchen95272025/cursor-byok-enhanced](https://github.com/kingchen95272025/cursor-byok-enhanced)（本插件固定标签并直接构建）
 - 插件框架：[nodlles/magpie-agent-cursor-bridge](https://github.com/nodlles/magpie-agent-cursor-bridge) v0.2.2
+- Linux 适配参考 [Ice0828/magpie-agent-cursor-bridge-linux](https://github.com/Ice0828/magpie-agent-cursor-bridge-linux)。
 - 第三方说明见 `THIRD_PARTY_NOTICES.md`
 
 ### 免责声明

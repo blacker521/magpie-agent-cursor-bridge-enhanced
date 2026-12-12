@@ -1,6 +1,6 @@
 # Grok Build（Cursor）· Magpie Bridge 插件使用教程
 
-> 适用版本：`0.2.46`。本文控制台截图来自真实实例；本地路径、PID、模型名与部分列表已脱敏或替换为示例数据。
+> 安装与升级步骤适用于本 fork 的 `0.3.0`。控制台截图沿用上游 `0.2.46`。使用 Remote-SSH 时，请参阅[本机路由与排查](../README.md#312-remote-ssh-本机路由)。
 
 ---
 
@@ -197,10 +197,10 @@ Bridge 会把 `group/<id>` 当作一个普通模型同步到 Grok Build 菜单�
 在 **Magpie → Plugins** 添加快捷安装地址（固定版本）：
 
 ```text
-github:<owner>/magpie-agent-cursor-bridge-enhanced#v0.2.46
+github:blacker521/magpie-agent-cursor-bridge-enhanced#v0.3.0
 ```
 
-完整地址见 README 顶部的安装地址，把末尾 tag 换成目标版本即可。
+如果已安装其他来源的同名插件，请先按[切换步骤](../README.md#37-更新)停止旧桥接并移除旧插件登记。
 
 安装后在对应插件目录执行一次初始化：
 
@@ -361,12 +361,12 @@ Bridge 控制台的入口有三个位置，打开的是同一个本机页面 `ht
 
 ## 十、更新与升级
 
-点顶部「检查更新」：
+顶部「检查更新」会查询 [blacker521 的 Release](https://github.com/blacker521/magpie-agent-cursor-bridge-enhanced/releases/latest)。固定版本安装需要把安装地址中的标签改为目标版本。
 
 - 读取 GitHub latest Release，与当前 `installation.json` 版本比较；结果缓存 10 分钟。
-- **干净源码安装**（源码 checkout 无未提交改动、`origin` 指向本项目）：显示「升级并重启」，执行 `git fetch --tags` → `git merge --ff-only <tag>` → `setup.command`。
-- **Magpie 托管安装或源码有改动**：显示手动升级命令，不自动改写源码。
-- 升级完成后建议刷新页面或重启 Magpie，以加载新的控制台代码。
+- 源码安装的 `origin` 指向本 fork 且存在新版本时，可用「升级并重启」。控制台会尝试快进到目标标签。请提前保存本地修改。
+- 通过 Magpie 托管安装时，更新插件文件后在控制台点「启动」或「重启」，让后台加载新代码。
+- 已打开的远程 IDE 窗口需执行 **Developer: Reload Window**，再新建对话。
 
 ---
 

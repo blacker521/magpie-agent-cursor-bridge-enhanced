@@ -329,16 +329,17 @@ test('update check forces past the cache', async (t) => {
   });
 
   const realFetch = global.fetch;
-  let tag = 'v0.2.48';
+  let tag = 'v0.3.0';
   let calls = 0;
-  global.fetch = async () => {
+  global.fetch = async (url) => {
+    assert.equal(url, 'https://api.github.com/repos/blacker521/magpie-agent-cursor-bridge-enhanced/releases/latest');
     calls += 1;
     return {
       ok: true,
       status: 200,
       json: async () => ({
         tag_name: tag,
-        html_url: `https://github.com/kingchen95272025/magpie-agent-cursor-bridge-enhanced/releases/tag/${tag}`,
+        html_url: `https://github.com/blacker521/magpie-agent-cursor-bridge-enhanced/releases/tag/${tag}`,
         name: tag,
         published_at: '2026-12-02T00:00:00Z'
       })
@@ -354,24 +355,24 @@ test('update check forces past the cache', async (t) => {
 
   const first = JSON.parse((await request(port, {path: '/api/update', headers})).body);
   assert.equal(first.ok, true);
-  assert.equal(first.latest, '0.2.48');
+  assert.equal(first.latest, '0.3.0');
   assert.equal(first.current, '9.9.9');
 
   // The plain GET keeps its ten-minute answer...
-  tag = 'v0.2.49';
+  tag = 'v0.3.1';
   const cached = JSON.parse((await request(port, {path: '/api/update', headers})).body);
-  assert.equal(cached.latest, '0.2.48');
+  assert.equal(cached.latest, '0.3.0');
   assert.equal(calls, 1);
 
   // ...while the button's forced check asks GitHub again.
   const forced = JSON.parse((await request(port, {path: '/api/update?force=1', headers})).body);
-  assert.equal(forced.latest, '0.2.49');
+  assert.equal(forced.latest, '0.3.1');
   assert.equal(calls, 2);
 
   // A second forced check within seconds reuses that answer, so a held-down
   // button cannot spend GitHub's unauthenticated quota.
   const held = JSON.parse((await request(port, {path: '/api/update?force=1', headers})).body);
-  assert.equal(held.latest, '0.2.49');
+  assert.equal(held.latest, '0.3.1');
   assert.equal(calls, 2);
 });
 
@@ -385,11 +386,12 @@ test('update check falls back to the release redirect when the API is rate-limit
   });
 
   const realFetch = global.fetch;
-  const tagUrl = 'https://github.com/kingchen95272025/magpie-agent-cursor-bridge-enhanced/releases/tag/v0.2.48';
+  const tagUrl = 'https://github.com/blacker521/magpie-agent-cursor-bridge-enhanced/releases/tag/v0.3.0';
   global.fetch = async (url, options = {}) => {
     if (String(url).startsWith('https://api.github.com/')) {
       return {ok: false, status: 403, json: async () => ({message: 'API rate limit exceeded'})};
     }
+    assert.equal(url, 'https://github.com/blacker521/magpie-agent-cursor-bridge-enhanced/releases/latest');
     assert.equal(options.method, 'HEAD');
     return {ok: true, status: 200, url: tagUrl};
   };
@@ -404,8 +406,8 @@ test('update check falls back to the release redirect when the API is rate-limit
     headers: {'x-magpiebridge-token': token}
   })).body);
   assert.equal(data.ok, true);
-  assert.equal(data.latest, '0.2.48');
-  assert.equal(data.latestTag, 'v0.2.48');
+  assert.equal(data.latest, '0.3.0');
+  assert.equal(data.latestTag, 'v0.3.0');
   assert.equal(data.url, tagUrl);
 });
 
