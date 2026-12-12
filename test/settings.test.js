@@ -5,6 +5,103 @@ import os from 'node:os';
 import path from 'node:path';
 import {applyProxy,restoreProxy,document} from '../lib/settings.js';
 const setup=t=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cursor-bridge-test-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return [path.join(dir,'settings.json'),path.join(dir,'undo.json')];};
+const route='cursorAgentHost.remoteInferenceRoute';
+function withProfiles(settings,profiles,workspaces) {
+ const user=path.dirname(settings);
+ const files={};
+ for(const [id,text] of Object.entries(profiles)) {
+  const dir=path.join(user,'profiles',id);
+  fs.mkdirSync(dir,{recursive:true});
+  files[id]=path.join(dir,'settings.json');
+  fs.writeFileSync(files[id],text);
+ }
+ fs.mkdirSync(path.join(user,'globalStorage'),{recursive:true});
+ const userDataProfiles=Object.keys(profiles).map(location=>({location}));
+ fs.writeFileSync(path.join(user,'globalStorage','storage.json'),JSON.stringify({userDataProfiles,profileAssociations:{workspaces}}));
+ return files;
+}
+test('only the route is added to the SSH profile and restore preserves its original JSONC',t=>{
+ const [s,j]=setup(t);
+ const original='{// profile\n "editor.fontSize": 14,\n}\n';
+ const files=withProfiles(s,{'-abc':original,local:'{}',direct:JSON.stringify({[route]:'never'}),broken:'{'},{
+  'vscode-remote://ssh-remote%2Bh20/project':'-abc','file:///work':'local',
+  'vscode-remote://ssh-remote+other/work':'direct','vscode-remote://ssh-remote+test/work':'broken'
+ });
+ applyProxy(s,j,'http://127.0.0.1:1234');
+ assert.deepEqual(document(files['-abc']).data,{'editor.fontSize':14,[route]:'always'});
+ assert.deepEqual(document(files.local).data,{});
+ assert.deepEqual(document(files.direct).data,{[route]:'never'});
+ assert.equal(fs.readFileSync(files.broken,'utf8'),'{');
+ assert.deepEqual(restoreProxy(j),[]);
+ assert.equal(fs.readFileSync(files['-abc'],'utf8'),original);
+});
+test('a newly associated SSH profile is picked up without overwriting later edits',t=>{
+ const [s,j]=setup(t);
+ applyProxy(s,j,'http://127.0.0.1:1234');
+ const files=withProfiles(s,{gpu:'{}',other:JSON.stringify({[route]:'auto'})},{
+  'vscode-remote://ssh-remote+gpu/project':'gpu','vscode-remote://ssh-remote+other/work':'other'
+ });
+ applyProxy(s,j,'http://127.0.0.1:1234');
+ assert.equal(document(files.gpu).data[route],'always');
+ assert.equal(document(files.other).data[route],'always');
+ fs.writeFileSync(files.gpu,JSON.stringify({[route]:'never'}));
+ fs.writeFileSync(files.other,JSON.stringify({[route]:'always','editor.fontSize':17}));
+ applyProxy(s,j,'http://127.0.0.1:5678');
+ assert.equal(document(files.gpu).data[route],'never');
+ assert.deepEqual(restoreProxy(j),[`profiles/gpu/${route}`]);
+ assert.deepEqual(document(files.gpu).data,{[route]:'never'});
+ assert.deepEqual(document(files.other).data,{[route]:'auto','editor.fontSize':17});
+});
+test('a shared user route does not rewrite individual profiles',t=>{
+ const [s,j]=setup(t);
+ fs.writeFileSync(s,JSON.stringify({'workbench.settings.applyToAllProfiles':[route]}));
+ const {gpu}=withProfiles(s,{gpu:'{}'},{'vscode-remote://ssh-remote+gpu/work':'gpu'});
+ applyProxy(s,j,'http://127.0.0.1:1234');
+ assert.equal(document(s).data[route],'always');
+ assert.deepEqual(document(gpu).data,{});
+ restoreProxy(j);
+});
+test('Remote-SSH uses the local AgentService route across port changes and restores JSONC exactly',t=>{
+ for(const value of [undefined,'auto','never','always']) {
+  const [s,j]=setup(t);
+  const original='{// user settings\n "editor.fontSize": 15,\n'+(value?` "${route}": "${value}",\n`:'')+'}\n';
+  fs.writeFileSync(s,original);
+  for(const port of [1234,4567]) {
+   applyProxy(s,j,`http://127.0.0.1:${port}`);
+   assert.equal(document(s).data[route],value==='never'?'never':'always');
+  }
+  assert.deepEqual(restoreProxy(j),[]);
+  assert.equal(fs.readFileSync(s,'utf8'),original);
+ }
+});
+test('upgrading a connected bridge adopts the remote route without losing the old undo snapshot',t=>{
+ const [s,j]=setup(t);
+ const proxy='http://127.0.0.1:1234';
+ const originalText='{"editor.fontSize":16}';
+ const appliedText=JSON.stringify({'editor.fontSize':16,'http.proxy':proxy});
+ const entries={'http.proxy':{before:{exists:false},applied:{exists:true,value:proxy}}};
+ fs.writeFileSync(s,appliedText);
+ fs.writeFileSync(j,JSON.stringify({settings:s,originalText,appliedText,entries}));
+ applyProxy(s,j,proxy);
+ assert.equal(document(s).data[route],'always');
+ assert.deepEqual(restoreProxy(j),[]);
+ assert.equal(fs.readFileSync(s,'utf8'),originalText);
+});
+test('editing or removing the remote route does not pause the bridge or undo the user edit',t=>{
+ for(const value of [undefined,'never','auto']) {
+  const [s,j]=setup(t);
+  fs.writeFileSync(s,'{}');
+  applyProxy(s,j,'http://127.0.0.1:1234');
+  fs.writeFileSync(s,JSON.stringify({...document(s).data,[route]:value,'editor.fontSize':17}));
+  for(const port of [1234,4567]) {
+   applyProxy(s,j,`http://127.0.0.1:${port}`);
+   assert.equal(document(s).data[route],value);
+   assert.equal(document(s).data['http.proxy'],`http://127.0.0.1:${port}`);
+  }
+  assert.deepEqual(restoreProxy(j),[]);
+  assert.deepEqual(document(s).data,value?{[route]:value,'editor.fontSize':17}:{'editor.fontSize':17});
+ }
+});
 test('connect/disconnect restores typed settings, noProxy and comments',t=>{
  const [s,j]=setup(t);fs.writeFileSync(s,'{\n // my settings\n "http.noProxy": ["localhost"],\n "http.proxySupport":"override",\n "editor.fontSize":16,\n}\n');
  const original=document(s).data;

@@ -390,6 +390,7 @@ bash setup.command uninstall
 | 现象 | 原因 | 处理 |
 |---|---|---|
 | Composer 提示 “Connection stalled” | 协议不兼容（如 3.29+ 的 `data_binary`） | 确认运行版本 ≥ 0.2.3 |
+| Remote-SSH 窗口能选 Magpie 模型，发送后一直等待或报 `ECONNREFUSED 127.0.0.1:<代理端口>` | 远端 Agent Host 访问了服务器自己的回环地址 | 检查 [Remote-SSH 本机路由](#312-remote-ssh-本机路由)，在远程 IDE 窗口运行 `Developer: Reload Window` |
 | 模型菜单为空 | 目录未同步 / Magpie 网关不可达 | 查 `status.json`、`engine.log`，确认 Magpie 在运行 |
 | 选 Magpie 模型后必然失败：`llm_calls` 是 49–63 ms 的 502（空响应体），Magpie `usage.jsonl` 零记录 | 引擎发往本机 Magpie（`127.0.0.1:3425`）的请求被系统代理（Clash/mihomo 等）劫走；Rust 客户端没有浏览器的隐式 loopback 例外 | 升级到 0.2.66+ 并**重启桥接**（引擎子进程只在启动时读取环境变量），引擎会带上 `NO_PROXY=127.0.0.1,localhost,::1`。仍复现时用 `RUST_LOG=debug` 启动引擎，检查是否出现 `proxy(...) intercepts 'http://127.0.0.1:3425/'` |
 | Grok Build 订阅的 Claude 等官方模型不在菜单里 | 「显示 Grok Build 官方模型」默认关闭，桥接只发布 Magpie 目录 | 控制台 → 可编辑参数 → 接管与集成 → 显示 Grok Build 官方模型 → 开启；引擎重启后**完全退出并重启 Grok Build**（仅重载窗口不够） |
@@ -512,6 +513,22 @@ Windows 的 Grok Build 不会解析登录 shell 环境（日志中的 `resolveSh
 - 没有可接管的每用户快捷方式时，创建「Grok Build (Magpie Bridge)」兜底入口；控制台提供「安装/修复 Windows 启动入口」与「恢复 Windows 官方入口」。卸载按清单恢复备份并删除启动器。
 - 不改系统代理、不改全局用户环境、不需要管理员权限、不改官方二进制。任务栏固定项、桌面快捷方式与 ProgramData 下的所有用户入口不会被改写；从这些位置启动 Grok Build 不会注入（检测到所有用户入口时控制台会提示）。安全软件拦截 VBS/PowerShell 时入口不可用，setup 会报告原因。
 - Windows 的「Agents Window」运行态诊断读取 daemon pid 文件与命令行、按 PID 统计 TCP 连接（代理端口 vs 443），并读取 Windows 版 Statsig 缓存（`~/.cursor/statsig-cache.json`、`~/.grok/build-desktop/cloud-blobs`、`~/.molten-glass/cloud-blobs`）。Beta 模式读取独立的 `grok-agents` daemon；Default 模式由应用内 Node 服务托管 agent host，没有独立进程时按 Grok Build 自身进程的连接统计，观测到桥接连接同样显示「已生效」；「修复 local-loop」同样可用，修复后仍需完全退出并重开 Grok Build。
+
+### 3.12 Remote-SSH 本机路由
+
+用本机 Grok Build 的 IDE 打开 GPU 服务器目录时，模型菜单可以在本机加载，右侧 Agent 的请求却可能从服务器发出。服务器的 `127.0.0.1` 访问不到本机代理。
+
+桥接连接后会把本机用户设置中缺省或为 `auto` 的 `cursorAgentHost.remoteInferenceRoute` 临时设为 `always`。远端 Agent Host 通过编辑器现有连接把 AgentService 请求交给本机，随后由本机代理转给 Magpie。文件操作和终端命令仍在远程工作区执行。无需在服务器上安装 Magpie、复制密钥或证书，也无需设置 SSH 反向端口转发。
+
+1. 在本机启动桥接，确认本地 IDE 可以正常对话。
+2. 在已经打开的远程 IDE 窗口执行 `Developer: Reload Window`。Agent Host 启动时才读取路由设置。
+3. 在右侧 Agent 新建对话，选 Magpie 模型发送短消息。检查本机控制台的最近调用或 `engine.log` 中的 `routing Cursor Run` 和 `Run ended`。
+
+本地窗口忽略该选项。默认档案和已关联 Remote-SSH 工作区的命名档案会分别读取用户设置。桥接只在已有的命名档案设置文件中管理这一个键，使用共享设置的档案沿用默认档案。改动会影响同一档案下支持此选项的远程 IDE 窗口。
+
+桥接保留显式的 `never` 和 `always`，连接期间手动修改或删除此项也会保留。断开时恢复桥接改过的值，已打开的窗口需再次重载。若某台主机仍失败，请检查远程设置和工作区设置是否覆盖了本机选项。
+
+此功能依赖编辑器内置的 [AgentService 本机路由](https://forum.cursor.com/t/cant-use-cursor-agent-with-ssh/171811)，不适用于远程 CLI。Private Inference 环境会忽略 `always`。独立 [Agents Window](https://forum.cursor.com/t/stuck-on-reconnecting-your-message-will-send-once-connected-while-connected-to-ssh-or-container/180082) 与 IDE 右侧 Agent 的网络路径可能不同。
 
 ---
 
