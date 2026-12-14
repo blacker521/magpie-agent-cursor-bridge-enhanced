@@ -86,20 +86,25 @@
         <div class="settings-group-head"><span>接管与集成</span></div>
         <div class="settings-row">
           <div class="setting">
-            <span class="label">显示 Grok Build 官方模型<span class="tip" role="button" tabindex="0" aria-label="显示 Grok Build 官方模型说明" data-tip="关闭时只发布 Magpie 目录，Grok Build（Cursor）订阅的 Claude 等官方模型不会出现在菜单中。开启后模型选择器同时显示 Grok Build 官方模型与带 MAGPIE 角标的 Magpie 模型：官方模型按 Grok Build 订阅计费，Magpie 模型按 Magpie 计费；Grok Build 自带的 Auto 会随官方目录恢复。切换会重启引擎，当前对话可能中断一次；若菜单未变化，请完全退出并重启 Grok Build（仅重载窗口不够）。">?</span></span>
-            <label class="field select" for="showOfficialModels"><select id="showOfficialModels" aria-label="显示 Grok Build 官方模型">
-              <option value="off">关闭（仅 Magpie 模型）</option>
-              <option value="on">开启（官方 + Magpie 共存）</option>
-            </select></label>
-          </div>
-          <div class="setting">
-            <span class="label">Agent Review 模型<span class="tip" role="button" tabindex="0" aria-label="Agent Review 模型说明" data-tip="选择 Agent Review（bugbot）由谁执行：「Cursor 官方模型」保持官方订阅与计费，桥接只负责转发；「Magpie 模型」由桥接引擎在本地完成 review，模型调用与计费走 Magpie（需要桥接正在运行）。切换会重启引擎，当前对话可能中断一次。首版本地 review 在客户端不执行本地工具时直接基于 diff 与上下文给出结论。">?</span></span>
+            <span class="label">Agent Review 模型来源<span class="tip" role="button" tabindex="0" aria-label="Agent Review 模型来源说明" data-tip="选择 Agent Review（bugbot）由谁执行：「Cursor 官方模型」保持官方订阅与计费，桥接只负责转发；「Magpie 模型」由桥接引擎在本地完成 review，模型调用与计费走 Magpie（需要桥接正在运行）。切换会重启引擎，当前对话可能中断一次。">?</span></span>
             <label class="field select" for="agentReviewMode"><select id="agentReviewMode" aria-label="Agent Review 模型来源">
               <option value="official">Cursor 官方模型（官方计费）</option>
               <option value="magpie">Magpie 模型（本地 review）</option>
             </select></label>
+          </div>
+          <div class="setting">
+            <span class="label">Agent Review Magpie 模型<span class="tip" role="button" tabindex="0" aria-label="Agent Review Magpie 模型说明" data-tip="「模型来源」选择 Magpie 时生效：Agent Review 固定使用这里选中的 Magpie 模型（全局生效）。首版本地 review 在客户端不执行本地工具时直接基于 diff 与上下文给出结论；官方模式忽略此设置。">?</span></span>
             <label class="field select" for="agentReviewModel"><select id="agentReviewModel" aria-label="Agent Review Magpie 模型">
               <option value="">（选择模型）</option>
+            </select></label>
+          </div>
+        </div>
+        <div class="settings-row">
+          <div class="setting">
+            <span class="label">显示 Grok Build 官方模型<span class="tip" role="button" tabindex="0" aria-label="显示 Grok Build 官方模型说明" data-tip="关闭时只发布 Magpie 目录，Grok Build（Cursor）订阅的 Claude 等官方模型不会出现在菜单中。开启后模型选择器同时显示 Grok Build 官方模型与带 MAGPIE 角标的 Magpie 模型：官方模型按 Grok Build 订阅计费，Magpie 模型按 Magpie 计费；Grok Build 自带的 Auto 会随官方目录恢复。切换会重启引擎，当前对话可能中断一次；若菜单未变化，请完全退出并重启 Grok Build（仅重载窗口不够）。">?</span></span>
+            <label class="field select" for="showOfficialModels"><select id="showOfficialModels" aria-label="显示 Grok Build 官方模型">
+              <option value="off">关闭（仅 Magpie 模型）</option>
+              <option value="on">开启（官方 + Magpie 共存）</option>
             </select></label>
           </div>
           <div class="setting">
