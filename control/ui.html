@@ -93,6 +93,16 @@
             </select></label>
           </div>
           <div class="setting">
+            <span class="label">Agent Review 模型<span class="tip" role="button" tabindex="0" aria-label="Agent Review 模型说明" data-tip="选择 Agent Review（bugbot）由谁执行：「Cursor 官方模型」保持官方订阅与计费，桥接只负责转发；「Magpie 模型」由桥接引擎在本地完成 review，模型调用与计费走 Magpie（需要桥接正在运行）。切换会重启引擎，当前对话可能中断一次。首版本地 review 在客户端不执行本地工具时直接基于 diff 与上下文给出结论。">?</span></span>
+            <label class="field select" for="agentReviewMode"><select id="agentReviewMode" aria-label="Agent Review 模型来源">
+              <option value="official">Cursor 官方模型（官方计费）</option>
+              <option value="magpie">Magpie 模型（本地 review）</option>
+            </select></label>
+            <label class="field select" for="agentReviewModel"><select id="agentReviewModel" aria-label="Agent Review Magpie 模型">
+              <option value="">（选择模型）</option>
+            </select></label>
+          </div>
+          <div class="setting">
             <span class="label">接管 Cursor CLI<span class="tip" role="button" tabindex="0" aria-label="接管 Cursor CLI 说明" data-tip="即时生效：开启后向 ~/.zshrc 或 ~/.bashrc 写入带标记的函数块，重新打开终端后直接输入 cursor-agent 即走桥接；关闭只移除该标记块，不影响官方 CLI。「官方 + Magpie」会同时开启官方模型目录合并，引擎将在数秒内重启一次。Windows 请使用下方卡片中的 cursor-agent-bridge。">?</span></span>
             <label class="field select" for="agentTakeover"><select id="agentTakeover" aria-label="接管 Cursor CLI" disabled>
               <option value="off">关闭</option>
