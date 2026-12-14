@@ -526,7 +526,7 @@ Windows 的 Grok Build 不会解析登录 shell 环境（日志中的 `resolveSh
 
 本地窗口忽略该选项。默认档案和已关联 Remote-SSH 工作区的命名档案会分别读取用户设置。桥接只在已有的命名档案设置文件中管理这一个键，使用共享设置的档案沿用默认档案。改动会影响同一档案下支持此选项的远程 IDE 窗口。
 
-桥接保留显式的 `never` 和 `always`，连接期间手动修改或删除此项也会保留。断开时恢复桥接改过的值，已打开的窗口需再次重载。若某台主机仍失败，请检查远程设置和工作区设置是否覆盖了本机选项。
+桥接保留显式的 `never` 和 `always`；连接期间改成其他值或删除此项也会保留，断开时恢复桥接改过的值，已打开的窗口需再次重载。若某个档案的 `settings.json` 不可写，本次连接会跳过该档案并在日志中提示，重新连接后重试，其余接管不受影响。若某台主机仍失败，请检查远程设置和工作区设置是否覆盖了本机选项。
 
 此功能依赖编辑器内置的 [AgentService 本机路由](https://forum.cursor.com/t/cant-use-cursor-agent-with-ssh/171811)，不适用于远程 CLI。Private Inference 环境会忽略 `always`。独立 [Agents Window](https://forum.cursor.com/t/stuck-on-reconnecting-your-message-will-send-once-connected-while-connected-to-ssh-or-container/180082) 与 IDE 右侧 Agent 的网络路径可能不同。
 

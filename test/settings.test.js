@@ -102,6 +102,51 @@ test('editing or removing the remote route does not pause the bridge or undo the
   assert.deepEqual(document(s).data,value?{[route]:value,'editor.fontSize':17}:{'editor.fontSize':17});
  }
 });
+test('an unwritable SSH profile is skipped without pausing the proxy',{skip:process.platform==='win32'||process.getuid?.()===0},t=>{
+ const [s,j]=setup(t);
+ const files=withProfiles(s,{gpu:'{}',ok:'{}'},{'vscode-remote://ssh-remote+gpu/w':'gpu','vscode-remote://ssh-remote+ok/w':'ok'});
+ fs.chmodSync(path.dirname(files.gpu),0o555);
+ try {
+  assert.doesNotThrow(()=>applyProxy(s,j,'http://127.0.0.1:1234'));
+ } finally { fs.chmodSync(path.dirname(files.gpu),0o755); }
+ assert.equal(document(s).data['http.proxy'],'http://127.0.0.1:1234');
+ assert.equal(document(s).data[route],'always');
+ assert.deepEqual(document(files.gpu).data,{});
+ assert.equal(document(files.ok).data[route],'always');
+ const journal=JSON.parse(fs.readFileSync(j,'utf8'));
+ assert.equal(typeof journal.remoteRouteSkipped.gpu,'string');
+ assert.ok(!Object.hasOwn(journal.remoteProfiles,'gpu'));
+ applyProxy(s,j,'http://127.0.0.1:1234');
+ assert.deepEqual(document(files.gpu).data,{});
+ assert.deepEqual(restoreProxy(j),[]);
+ assert.deepEqual(document(files.gpu).data,{});
+});
+test('a profile named __proto__ is neither written nor journaled',t=>{
+ const [s,j]=setup(t);
+ const user=path.dirname(s);
+ const file=path.join(user,'profiles','__proto__','settings.json');
+ fs.mkdirSync(path.dirname(file),{recursive:true});
+ fs.writeFileSync(file,'{"editor.fontSize":14}');
+ fs.mkdirSync(path.join(user,'globalStorage'),{recursive:true});
+ fs.writeFileSync(path.join(user,'globalStorage','storage.json'),JSON.stringify({
+  userDataProfiles:[{location:'__proto__'}],
+  profileAssociations:{workspaces:{'vscode-remote://ssh-remote+h/w':'__proto__'}}
+ }));
+ applyProxy(s,j,'http://127.0.0.1:1234');
+ assert.deepEqual(document(file).data,{'editor.fontSize':14});
+ const journal=JSON.parse(fs.readFileSync(j,'utf8'));
+ assert.ok(!journal.remoteProfiles || !Object.hasOwn(journal.remoteProfiles,'__proto__'));
+ assert.deepEqual(restoreProxy(j),[]);
+ assert.deepEqual(document(file).data,{'editor.fontSize':14});
+});
+test('a profile named after an inherited object member is still managed and restored',t=>{
+ const [s,j]=setup(t);
+ const files=withProfiles(s,{constructor:'{}'},{'vscode-remote://ssh-remote+h/w':'constructor'});
+ applyProxy(s,j,'http://127.0.0.1:1234');
+ assert.equal(document(files.constructor).data[route],'always');
+ assert.deepEqual(restoreProxy(j),[]);
+ assert.deepEqual(document(files.constructor).data,{});
+});
 test('connect/disconnect restores typed settings, noProxy and comments',t=>{
  const [s,j]=setup(t);fs.writeFileSync(s,'{\n // my settings\n "http.noProxy": ["localhost"],\n "http.proxySupport":"override",\n "editor.fontSize":16,\n}\n');
  const original=document(s).data;
