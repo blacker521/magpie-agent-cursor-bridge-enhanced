@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.72（Agent Review 支持 Magpie 模型）
+
+- **控制台新增「Agent Review 模型」**：可在「官方模型（官方计费）」与「Magpie 模型（本地 review）」之间切换，并为后者全局指定一个 Magpie 模型；保存后引擎自动重启生效。
+- **本地 review（引擎 0.2.26）**：桥接引擎本地服务 `StreamBugBotAgenticSSE`，读取 diff 与上下文文件，调用所选 Magpie 模型并返回问题列表；输入按 600K 字符预算裁剪，避免超出模型上下文。
+- **多轮工具协议**：支持 read/grep/ls 的 exec 往返与多轮迭代；当前 Cursor 客户端只回心跳、不执行本地工具时，15 秒后降级为直接输出结论（约 30 秒完成），不再多轮空等。
+- **边界**：官方模式保持原有行为（官方模型与计费）；Magpie 模式在无工具执行时结论基于 diff 与上下文，深度可能弱于官方 bugbot。
+- **引擎**：升级至 0.2.26，五平台重建，`engineAssets` 指向 `v0.2.72`。
+- 版本号升至 0.2.72。
+
 ## 0.2.71（修复 Agent Review 一直 Reviewing）
 
 - **问题**：使用桥接时点「Agent Review」，界面一直停在 `Reviewing your changes...`（issue #26）。根因是 Cursor 的 bugbot 通过 `BidiAppend` 上传 `StreamBugBotAgenticClientMessage`，引擎按 Run 会话的 `AgentClientMessage` 解码失败后返回 400，配对的下行 SSE 永远等不到 start。
