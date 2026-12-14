@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.71（修复 Agent Review 一直 Reviewing）
+
+- **问题**：使用桥接时点「Agent Review」，界面一直停在 `Reviewing your changes...`（issue #26）。根因是 Cursor 的 bugbot 通过 `BidiAppend` 上传 `StreamBugBotAgenticClientMessage`，引擎按 Run 会话的 `AgentClientMessage` 解码失败后返回 400，配对的下行 SSE 永远等不到 start。
+- **修复（引擎 0.2.25）**：无法解码为 `AgentClientMessage` 的 `BidiAppend` 原样转发 Cursor 上游，并把该 `request_id` 标记为 upstream 路由，同一会话后续消息（KV / exec 结果）不再被误判为本地 Run；空载荷或非法编码的请求仍按本地 400 处理。
+- **边界**：Agent Review 使用 Cursor 官方模型（默认 `claude-sonnet-5-thinking-high`）与官方计费，Magpie 不参与；没有官方权益的账号会收到上游的明确错误，不再无限等待。
+- **引擎**：升级至 0.2.25，五平台重建，`engineAssets` 指向 `v0.2.71`。
+- **测试**：引擎新增 `tests/agent_review.rs`（bugbot 载荷转发上游、可解码消息不泄漏上游、bugbot 载荷不能解码为 `AgentClientMessage`）；`cargo clippy -D warnings` 与全量测试通过。
+- 版本号升至 0.2.71。
+
 ## 0.2.70（一键升级改为后台安装，修复 Release 说明链接）
 
 - **一键升级不再被宿主切换打断**：控制台的升级请求只负责 `git fetch/merge`，随后启动 detached 安装 worker（`control/update-worker.js`）；`setup` 在独立进程里继续执行，不再随 Magpie 插件宿主一起被结束。控制台通过 `GET /api/update/state` 轮询 `update.json` 与 `update.exit`，连接中断时显示「升级进行中」而不是 `Load failed`。
