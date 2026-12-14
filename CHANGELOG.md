@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.73（Remote-SSH 窗口的 Agent 经本机 Magpie 推理）
+
+- **Remote-SSH 本机路由（PR #27，感谢 @blacker521）**：桥接连接后把缺省或为 `auto` 的 `cursorAgentHost.remoteInferenceRoute` 临时设为 `always`，远端 Agent Host 通过编辑器已有连接把 AgentService 请求交回本机，再由本机代理转给 Magpie；文件操作与终端命令仍在远程工作区执行，无需在服务器安装 Magpie 或做反向端口转发。
+- **覆盖范围**：默认档案与已关联 SSH 工作区的命名档案分别处理；`workbench.settings.applyToAllProfiles` 共享设置时沿用默认档案；显式 `never` / `always` 不覆盖；连接期间改成其他值或删除会保留。该键仅在 Agent Host 启动时读取，远程窗口需执行一次 `Developer: Reload Window`。
+- **评审修复**：命名档案的 `settings.json` 不可写时改为跳过并在日志提示，不再抛错暂停整个桥接（重连后重试）；拒绝 `__proto__` 作为档案 id，journal 查询改用 `Object.hasOwn`，避免原型键导致恢复记录丢失。
+- **兼容范围**：Grok Build（Cursor）已实测范围扩展到 3.28.x–3.34.19（3.34.19 已验证）。
+- **边界**：Private Inference 环境忽略 `always`；独立 Agents Window 与远程 CLI 不适用；Cursor 说明该键同时作用于 WSL 与容器，本次仅实机验证 Remote-SSH。
+- **引擎**：不变（0.2.26），`engineAssets` 继续指向 `v0.2.72` 的资产。
+- **测试**：新增 Remote-SSH 路由 9 个用例（逐字恢复、共享设置、新关联档案、端口变化、升级接管、手动覆盖、不可写降级、保留键）；全量 `node --test` 通过。
+- 版本号升至 0.2.73。
+
 ## 0.2.72（Agent Review 支持 Magpie 模型）
 
 - **控制台新增「Agent Review 模型」**：可在「官方模型（官方计费）」与「Magpie 模型（本地 review）」之间切换，并为后者全局指定一个 Magpie 模型；保存后引擎自动重启生效。
