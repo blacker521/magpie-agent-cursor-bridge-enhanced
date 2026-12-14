@@ -13,6 +13,13 @@
     stopped: {label: '已停止', kind: 'idle'}
   };
   const MODES = {default: '默认模式', lite: '轻量模式'};
+  const EFFORTS = new Map([
+    ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['xhigh', 'Extra High'], ['max', 'Max']
+  ]);
+  // composer.cycleModelParameter runs on the desktop, including in SSH windows.
+  const EFFORT_KEYS = new Map([
+    ['darwin', '⌘ ⇧ /'], ['win32', 'Ctrl + Alt + /'], ['linux', 'Ctrl + Shift + /']
+  ]);
 
   // Two different locks: `busy` is this page's own request, `serverBusy` is
   // the control server's exclusive job. The server lock is authoritative and
@@ -62,6 +69,7 @@
   let dragSnapshot = null;
   let pollTimer = null;
   let lastOverview = null;
+  let effortMode = null;
   let dbData = null;
   let dbLoading = false;
   let agentModels = {at: 0, models: null};
@@ -227,6 +235,42 @@
     return table;
   }
 
+  async function loadEfforts() {
+    if (!$('effortCard').open || !effortMode) return;
+    const refresh = $('effortRefresh');
+    const hint = $('effortHint');
+    const rows = $('effortRows');
+    refresh.hidden = effortMode === 'lite';
+    rows.replaceChildren();
+    if (refresh.hidden) {
+      hint.textContent = '轻量模式不保存调用记录。请在 Agent 输入框下方查看当前档位。';
+      return;
+    }
+    if (refresh.disabled) return;
+    refresh.disabled = true;
+    hint.textContent = '正在读取最近调用…';
+    try {
+      const {calls} = await api('/api/calls?limit=5');
+      // The engine can switch to in-memory storage while the read is pending.
+      if (effortMode === 'lite') return;
+      if (!calls.length) {
+        hint.textContent = '暂无调用记录。在 Agent 中发送消息后，点击「刷新最近调用」。';
+        return;
+      }
+      hint.textContent = '下表显示桥接记录的请求档位。供应商可能调整或忽略该参数。';
+      rows.replaceChildren(dbTable(['模型', 'Effort', '调用时间'], calls.map((call) => [
+        call.model,
+        EFFORTS.get(call.reasoningEffort) || call.reasoningEffort || '未记录',
+        timeText(call.created)
+      ])));
+    } catch (error) {
+      if (effortMode !== 'lite') hint.textContent = `无法读取最近调用，${error.message}`;
+    } finally {
+      refresh.disabled = false;
+      tellSize();
+    }
+  }
+
   function updateDbControls() {
     const unavailable = dbLoading || isBusy() || !dbData?.exists;
     const locked = cleaning || !!cleanupJob;
@@ -384,6 +428,13 @@
     const engineMode = runtime?.engineMode || null;
     const switching = engineMode && engineMode !== configuredMode;
     const engineModeText = MODES[engineMode || configuredMode] || configuredMode;
+    const effortKeys = EFFORT_KEYS.get(overview.platform);
+    $('effortShortcut').hidden = !effortKeys;
+    $('effortKeys').textContent = effortKeys || '';
+    if (effortMode !== (engineMode || configuredMode)) {
+      effortMode = engineMode || configuredMode;
+      loadEfforts();
+    }
     // null means no engine is running yet; the flag is only known once it starts.
     const engineOfficialModels = runtime?.engineOfficialModels ?? null;
     // The catalogue mode is applied by restarting the engine, so show the
@@ -2824,6 +2875,11 @@
       }
     });
     $('reload').addEventListener('click', () => location.reload());
+    $('effortCard').addEventListener('toggle', () => {
+      loadEfforts();
+      tellSize();
+    });
+    $('effortRefresh').addEventListener('click', loadEfforts);
     $('dbCard').addEventListener('toggle', () => {
       if ($('dbCard').open && !dbData && !cleaning) loadDatabase();
       tellSize();

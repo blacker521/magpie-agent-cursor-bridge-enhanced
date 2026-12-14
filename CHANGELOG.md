@@ -1,5 +1,11 @@
 # Changelog
 
+## 未发布
+
+- 控制台按本机系统显示 Cursor 输入框的 Effort 切换快捷键，并提示如何用鼠标从模型菜单选择档位。已有版本的推理档位、默认值和请求协议保持不变。
+- 在「推理强度」面板按需显示最近 5 次调用的模型、请求档位和时间。轻量模式隐藏历史记录，避免把旧记录当作当前请求。
+- `GET /api/calls` 增加 `reasoningEffort`。旧数据库缺少该字段时返回 `null`，仍保留模型、耗时和用量。
+
 ## 0.2.73（Remote-SSH 窗口的 Agent 经本机 Magpie 推理）
 
 - **Remote-SSH 本机路由（PR #27，感谢 @blacker521）**：桥接连接后把缺省或为 `auto` 的 `cursorAgentHost.remoteInferenceRoute` 临时设为 `always`，远端 Agent Host 通过编辑器已有连接把 AgentService 请求交回本机，再由本机代理转给 Magpie；文件操作与终端命令仍在远程工作区执行，无需在服务器安装 Magpie 或做反向端口转发。
