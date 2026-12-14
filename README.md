@@ -12,7 +12,7 @@ github:blacker521/magpie-agent-cursor-bridge-enhanced#v0.3.0
 
 启动桥接后，在已打开的远程 IDE 窗口执行 **Developer: Reload Window**，然后新建对话。首次安装还需按[安装说明](#32-安装)完成本机证书初始化。
 
-**[切换推理强度](#341-推理强度-effort)**　在右侧 Agent 输入框下方点模型名，高亮带 `MAGPIE` 标记的模型，按键盘 **→** 打开 **Effort**。
+**[切换推理强度](#341-推理强度-effort)**　在右侧 Agent 输入框下方点模型名，鼠标移到目标模型，点 **Edit → Effort**。Mac 也可以在输入框中按 **⌘ ⇧ /** 循环切换。
 
 - **版本与来源**　本 fork 基于 [kingchen95272025 的增强版](https://github.com/kingchen95272025/magpie-agent-cursor-bridge-enhanced/tree/fcfc69431c08907fcefd1bb0d219fd934e8984fb)（插件 0.2.70），从 0.3.0 开始独立发布。控制台检查本仓库的 Release。原生引擎仍为上游的 0.2.24。
 - **验证范围**　Remote-SSH 路由已在 macOS、Grok Build 3.33.23 与 Linux GPU 服务器之间验证。上游记录的本地兼容范围为 3.28.x ～ 3.33.30。
@@ -318,7 +318,12 @@ magpie cursor-bridge default        # 断开，Grok Build 恢复原代理
 
 #### 3.4.1 推理强度 Effort
 
-在本机或 Remote-SSH 的 IDE 右侧 Agent 中，先点输入框下方的模型名。用 ↑ 或 ↓ 高亮目标模型，再按 **→** 打开参数面板。点击 **Effort** 下的档位，模型名后会显示所选强度。按 Esc 收起面板和菜单，再发送消息。切换档位无需重启桥接或重载窗口。
+发消息前可以直接在右侧 Agent 输入框旁选档。模型名后面的文字（如 `High`）就是当前档位，无需重启桥接或重载窗口。
+
+- **指定档位**　点输入框下方的模型名，将鼠标移到带 `MAGPIE` 标记的目标模型上，点这一行右侧的 **Edit**，再点 **Effort** 下的档位。也可以用 ↑ 或 ↓ 高亮模型，按 **→** 打开参数面板。
+- **循环切换**　焦点放在 Agent 输入框中，使用本机快捷键。Grok Build 3.33.23 默认在 macOS 上使用 **⌘ ⇧ /**，Windows 上使用 **Ctrl + Alt + /**，Linux 上使用 **Ctrl + Shift + /**。Remote-SSH 窗口也按本机系统选择快捷键。
+
+将鼠标悬停在输入框下方的模型名上，可以查看 **Cycle Effort** 的实际快捷键。如果系统拦截了快捷键，可以在键盘快捷方式中搜索 `composer.cycleModelParameter` 重新绑定。打开多个模型时，这个命令会循环切换每个所选模型的可切换参数。
 
 Grok Build 3.33.23 和引擎 0.2.24 的模型菜单提供 **Low、Medium、High（默认）、Extra High、Max**。选择 Extra High 时请求值为 `xhigh`。模型供应商可能只支持部分档位，遇到参数错误时可切回 High 或选择该模型支持的档位。**Fast** 控制响应速度，**Context** 控制上下文大小。
 

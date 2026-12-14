@@ -16,6 +16,10 @@
   const EFFORTS = new Map([
     ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['xhigh', 'Extra High'], ['max', 'Max']
   ]);
+  // composer.cycleModelParameter runs on the desktop, including in SSH windows.
+  const EFFORT_KEYS = new Map([
+    ['darwin', '⌘ ⇧ /'], ['win32', 'Ctrl + Alt + /'], ['linux', 'Ctrl + Shift + /']
+  ]);
 
   // Two different locks: `busy` is this page's own request, `serverBusy` is
   // the control server's exclusive job. The server lock is authoritative and
@@ -424,6 +428,9 @@
     const engineMode = runtime?.engineMode || null;
     const switching = engineMode && engineMode !== configuredMode;
     const engineModeText = MODES[engineMode || configuredMode] || configuredMode;
+    const effortKeys = EFFORT_KEYS.get(overview.platform);
+    $('effortShortcut').hidden = !effortKeys;
+    $('effortKeys').textContent = effortKeys || '';
     if (effortMode !== (engineMode || configuredMode)) {
       effortMode = engineMode || configuredMode;
       loadEfforts();

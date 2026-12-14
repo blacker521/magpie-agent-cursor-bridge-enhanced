@@ -57,11 +57,11 @@
 
   <details id="effortCard" class="card db-card">
     <summary>
-      <span class="db-title"><h2>推理强度</h2><span class="hint">在 Cursor 的模型菜单中高亮模型，按右方向键 → 打开 Effort</span></span>
+      <span class="db-title"><h2>推理强度</h2><span class="hint">在 Cursor 输入框下方点模型名，选择 Edit → Effort<span id="effortShortcut" hidden>，或按 <kbd id="effortKeys"></kbd> 循环切换</span></span></span>
       <span class="hint db-state">最近调用</span>
     </summary>
     <div class="db-body">
-      <div class="hint">在右侧 Agent 输入框下方点模型名，选带 MAGPIE 标记的模型。可选 Low、Medium、High（默认）、Extra High 或 Max。具体支持哪些档位取决于模型和供应商。</div>
+      <div class="hint">发消息前，将鼠标移到带 MAGPIE 标记的模型行，点右侧 Edit 或按 →。在 Effort 下选择 Low、Medium、High（默认）、Extra High 或 Max。模型名旁会显示当前档位。快捷键需要先点进 Agent 输入框，实际按键以模型名的悬浮提示为准。</div>
       <div class="db-toolbar">
         <span id="effortHint" class="hint" role="status"></span>
         <button id="effortRefresh" class="ghost" type="button">刷新最近调用</button>
