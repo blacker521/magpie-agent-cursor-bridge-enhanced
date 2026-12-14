@@ -82,7 +82,7 @@ test('package metadata pins the engine version and asset plan',()=>{
  for(const key of ['darwin-arm64','darwin-x64','win32-x64','linux-x64','linux-arm64']) {
   assert.ok(integrity.platforms[key],key);
   assert.ok(integrity.engineAssets.files[key].release,key);
-  assert.match(integrity.engineAssets.files[key].name,new RegExp(`^cursor-magpie-bridge-0\\.2\\.24-${key}`));
+  assert.match(integrity.engineAssets.files[key].name,new RegExp(`^cursor-magpie-bridge-0\\.2\\.25-${key}`));
  }
 });
 test('verifyPackage validates a downloaded engine against integrity.json',t=>{
