@@ -94,6 +94,7 @@ INSERT INTO blobs VALUES (X'${BLOB_B}', 'child content', ${now});
 INSERT INTO blob_edges VALUES (X'${BLOB_A}', X'${BLOB_B}', 'root.child');
 INSERT INTO llm_calls(call_id, run_id, conversation_id, model_id, display_name, provider_type, request_type, status, finish_reason, usage_json, created_at_ms, duration_ms, ttft_ms, input_tokens, output_tokens, total_tokens, cache_read_tokens, reasoning_tokens, http_status, error_kind, error_message) VALUES ('call-old', 'run-old', 'conv-old', 'group/opus', 'Opus', 'chat', 'chat_completions', 'completed', 'stop', '{"total":10}', ${old}, 1200, 300, 10, 5, 15, 4, 1, 200, NULL, '');
 INSERT INTO llm_calls(call_id, run_id, conversation_id, model_id, display_name, provider_type, request_type, status, finish_reason, usage_json, created_at_ms, duration_ms, ttft_ms, input_tokens, output_tokens, total_tokens, cache_read_tokens, reasoning_tokens, http_status, error_kind, error_message) VALUES ('call-new', 'run-new', 'conv-new', 'group/sonnet', 'Sonnet', 'chat', 'chat_completions', 'failed', NULL, '{"total":20}', ${now}, 800, 200, 20, 0, 20, 2, 0, 401, 'gateway', 'HTTP 401 api_key=fake-secret');
+UPDATE llm_calls SET reasoning_effort = 'xhigh' WHERE call_id = 'call-new';
 INSERT INTO llm_call_requests VALUES ('call-old', '{}', '{}', 128);
 INSERT INTO cursor_run_traces VALUES ('trace-1', 'completed', ${now});
 INSERT INTO cursor_run_trace_artifacts VALUES ('trace-1', 0, 'request', 'cursor_client', X'${BLOB_B}', '{}', ${now});
@@ -159,6 +160,10 @@ test('recent calls expose model, latency, tokens and redacted errors', {skip: SK
   assert.equal(all.exists, true);
   assert.deepEqual(all.calls.map((call) => call.id), ['call-new', 'call-old']);
   assert.equal(all.calls[0].model, 'Sonnet');
+  assert.equal(all.calls[0].reasoningEffort, 'xhigh');
+  assert.equal(all.calls[0].reasoningTokens, 0);
+  assert.equal(all.calls[1].reasoningEffort, null);
+  assert.equal(all.calls[1].reasoningTokens, 1);
   assert.equal(all.calls[0].status, 'failed');
   assert.equal(all.calls[0].durationMs, 800);
   assert.equal(all.calls[0].totalTokens, 20);
@@ -170,6 +175,17 @@ test('recent calls expose model, latency, tokens and redacted errors', {skip: SK
   assert.deepEqual(errors.calls.map((call) => call.id), ['call-new']);
   const missing = await readRecentCalls(path.join(path.dirname(dbPath), 'missing.db'));
   assert.equal(missing.exists, false);
+});
+
+test('recent calls preserve model and timing when the engine lacks reasoning_effort', {skip: SKIP}, async (t) => {
+  const {dbPath} = fakeDatabase(t);
+  sql(dbPath, 'ALTER TABLE llm_calls RENAME COLUMN reasoning_effort TO old_effort;');
+  const {calls} = await readRecentCalls(dbPath, {limit: 1});
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].model, 'Sonnet');
+  assert.equal(calls[0].durationMs, 800);
+  assert.equal(calls[0].reasoningEffort, null);
+  assert.equal(Object.hasOwn(calls[0], 'old_effort'), false);
 });
 
 test('read-only queries fall back when a WAL database lost its sidecars', {skip: SKIP}, async (t) => {
@@ -558,6 +574,8 @@ test('control console exposes database stats and cleanup routes', {skip: SKIP}, 
   assert.equal(calls.ok, true);
   assert.equal(calls.calls.length, 2);
   assert.equal(calls.calls[0].model, 'Sonnet');
+  assert.equal(calls.calls[0].reasoningEffort, 'xhigh');
+  assert.equal(calls.calls[1].reasoningEffort, null);
   assert.doesNotMatch(calls.calls[0].error, /fake-secret/);
 
   // Cleanup is a detached worker now: the POST accepts the job (202) and the
