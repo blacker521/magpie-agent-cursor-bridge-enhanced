@@ -532,9 +532,41 @@
     if (values?.subagentMode !== undefined) $('subagentMode').value = values.subagentMode;
     if (values?.orcaTakeover !== undefined) $('orcaTakeover').value = values.orcaTakeover;
     if (values?.showOfficialModels !== undefined) $('showOfficialModels').value = values.showOfficialModels ? 'on' : 'off';
+    fillAgentReview(values?.agentReview);
     for (const key of ['refreshSeconds', 'gatewayGraceSeconds', 'logLimitMB', 'tracesRetentionDays', 'sessionsRetentionDays']) {
       if (values?.[key] !== undefined) $(key).value = values[key];
     }
+  }
+
+  function fillAgentReview(value) {
+    const mode = value?.mode === 'magpie' ? 'magpie' : 'official';
+    $('agentReviewMode').value = mode;
+    fillAgentReviewModels(value?.model || '');
+    syncAgentReviewControls();
+  }
+
+  async function fillAgentReviewModels(selected) {
+    const select = $('agentReviewModel');
+    if (!select) return;
+    if (!agentModels.models) {
+      try {
+        const data = await api('/api/agent/models');
+        agentModels = {at: Date.now(), models: data.models};
+      } catch {
+        agentModels = {at: Date.now(), models: []};
+      }
+    }
+    const ids = (agentModels.models || []).map((model) => model.id);
+    if (selected && !ids.includes(selected)) ids.push(selected);
+    select.replaceChildren(...ids.map((id) => new Option(id, id)));
+    select.value = selected || '';
+  }
+
+  function syncAgentReviewControls() {
+    const mode = $('agentReviewMode');
+    const model = $('agentReviewModel');
+    if (!mode || !model) return;
+    model.disabled = mode.value !== 'magpie';
   }
 
   // The parameters card is collapsed by default; while closed the summary
@@ -815,6 +847,7 @@
     const beforeMode = lastOverview?.settings?.values?.runMode;
     const beforeSubagentMode = lastOverview?.settings?.values?.subagentMode;
     const beforeOfficialModels = lastOverview?.settings?.values?.showOfficialModels;
+    const beforeAgentReview = lastOverview?.settings?.values?.agentReview;
     const beforeTraces = lastOverview?.settings?.values?.tracesRetentionDays;
     const beforeSessions = lastOverview?.settings?.values?.sessionsRetentionDays;
     // The first /api/status response fills this form, and on Windows the
@@ -829,6 +862,12 @@
     }
     if ($('showOfficialModels').value === 'on' || $('showOfficialModels').value === 'off') {
       body.showOfficialModels = $('showOfficialModels').value === 'on';
+    }
+    if ($('agentReviewMode')?.value) {
+      body.agentReview = {
+        mode: $('agentReviewMode').value,
+        model: $('agentReviewModel')?.value.trim() || ''
+      };
     }
     for (const key of ['refreshSeconds', 'gatewayGraceSeconds', 'logLimitMB', 'tracesRetentionDays', 'sessionsRetentionDays']) {
       const raw = $(key).value.trim();
@@ -845,7 +884,9 @@
       // re-serialises only the settings keys it knows and silently drops new
       // ones. Never report "saved" when the response does not echo the value:
       // the supervisor would never see it.
-      const dropped = Object.keys(body).filter((key) => result.settings?.[key] !== body[key]);
+      const dropped = Object.keys(body).filter((key) => key === 'agentReview'
+        ? JSON.stringify(result.settings?.agentReview) !== JSON.stringify(body.agentReview)
+        : result.settings?.[key] !== body[key]);
       if (dropped.length) {
         $('settingsHint').textContent = `保存未生效（${dropped.join('、')}）：控制台服务可能仍在运行旧版本，请完全退出并重启 Magpie 后重试`;
         notice('控制台服务没有保存新参数：请重启 Magpie 以重新加载插件。', 'error');
@@ -879,6 +920,9 @@
       const retentionHint = beforeTraces !== result.settings.tracesRetentionDays || beforeSessions !== result.settings.sessionsRetentionDays
         ? '保留策略已更新，下一轮后台清理生效；'
         : '';
+      const agentReviewHint = JSON.stringify(beforeAgentReview) !== JSON.stringify(result.settings.agentReview)
+        ? 'Agent Review 参数已更新，引擎将在数秒内自动重启（正在进行的回复可能中断一次）；'
+        : '';
       const orcaHint = result.orca?.pending === 'running'
         ? `Orca 正在运行，${result.settings.orcaTakeover === 'on' ? '接管' : '取消接管'}将在其退出后自动完成；`
         : (result.orca?.reason === 'foreign-override'
@@ -892,7 +936,7 @@
                 : (result.orca?.changed
                   ? `Orca 配置已${result.settings.orcaTakeover === 'on' ? '写入' : '移除'}；`
                   : '')))));
-      $('settingsHint').textContent = `已保存：${staleRuntime}${modeHint}${subagentHint}${officialModelsHint}${retentionHint}${orcaHint}同步间隔与容错下一轮生效，日志上限下次后台启动生效`;
+      $('settingsHint').textContent = `已保存：${staleRuntime}${modeHint}${subagentHint}${officialModelsHint}${agentReviewHint}${retentionHint}${orcaHint}同步间隔与容错下一轮生效，日志上限下次后台启动生效`;
       loadStatus({quiet: true});
       loadAgentCli({force: true});
       loadGrokCli({force: true});
@@ -2983,6 +3027,7 @@
       saveSettings(event);
     });
     $('settingsCard').addEventListener('toggle', renderSettingsState);
+    $('agentReviewMode')?.addEventListener('change', syncAgentReviewControls);
     initSettingTips();
     $('saveModelNames').addEventListener('click', saveModelNames);
     $('modelNamesCard').addEventListener('toggle', () => {

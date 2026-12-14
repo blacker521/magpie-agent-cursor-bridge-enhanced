@@ -14,8 +14,8 @@ github:blacker521/magpie-agent-cursor-bridge-enhanced#v0.3.0
 
 **[切换推理强度](#341-推理强度-effort)**　在右侧 Agent 输入框下方点模型名，鼠标移到目标模型，点 **Edit → Effort**。Mac 也可以在输入框中按 **⌘ ⇧ /** 循环切换。
 
-- **版本与来源**　本 fork 基于 [kingchen95272025 的增强版](https://github.com/kingchen95272025/magpie-agent-cursor-bridge-enhanced/tree/fcfc69431c08907fcefd1bb0d219fd934e8984fb)（插件 0.2.70），从 0.3.0 开始独立发布。控制台检查本仓库的 Release。原生引擎仍为上游的 0.2.24。
-- **验证范围**　Remote-SSH 路由已在 macOS、Grok Build 3.33.23 与 Linux GPU 服务器之间验证。上游记录的本地兼容范围为 3.28.x ～ 3.33.30。
+- **版本与来源**　本 fork 基于 [kingchen95272025 的增强版](https://github.com/kingchen95272025/magpie-agent-cursor-bridge-enhanced/tree/fcfc69431c08907fcefd1bb0d219fd934e8984fb)（插件 0.2.70），从 0.3.0 开始独立发布。控制台检查本仓库的 Release。已发布的 v0.3.0 使用引擎 0.2.24。当前 master 已同步[上游 0.2.73](https://github.com/kingchen95272025/magpie-agent-cursor-bridge-enhanced/tree/4bfc8ac493a57b51b44fc2bb632290a13cabdc5b)，使用引擎 0.2.26。
+- **验证范围**　Remote-SSH 路由已在 macOS、Grok Build 3.33.23 与 Linux GPU 服务器之间验证。上游记录的本地兼容范围为 3.28.x ～ 3.34.19。
 - **本机平台**　macOS（Apple Silicon、Intel）、Windows x64、Linux x64 / arm64。详见[前置条件](#31-前置条件)和[版本记录](CHANGELOG.md)。
 
 ---
@@ -96,6 +96,7 @@ Grok Build 的 Agent / Composer 默认只认自家订阅与官方后端。通过
 | Grok Build 3.27 本地循环开关回退 | ✅ 上游 0.2.2 |
 | Agents Window（Molten）走桥接代理 | ✅ 0.2.46 |
 | Statsig gate 键与客户端哈希一致（`h*31+c` 十进制） | ✅ 0.2.46 |
+| Agent Review（官方模型或指定 Magpie 模型） | master，尚未发布 |
 | Tab 补全 / 行内补全 | 沿用 Grok Build 原路径 |
 
 ---
@@ -354,7 +355,7 @@ Magpie 的代理卡片内部是内置 UI，插件无法把控件插进那张卡�
 - **最近调用**　`GET /api/calls?limit=5` 返回模型、时间、状态、请求档位 `reasoningEffort`（未记录时为 `null`）、用量和脱敏错误摘要。加上 `&errors=1` 可只查看异常调用。只读查询按 `created_at_ms` 排序，不扫描请求正文。
 - **版本更新**：控制台「检查更新」每次点击都强制查询 GitHub latest Release（10 秒内重复点击复用结果），结果统一用弹窗展示——已是最新、发现新版本或检查失败，均不再走顶部信息条。弹窗以「当前版本 → 最新版本」对比显示，并带发布日期；发现新版本时点「立即升级并重启」，源码安装（origin 匹配本仓库）会执行 `git fetch` + `--ff-only` 合并 tag + `setup.command` 自动重启后台，失败原因显示在弹窗内，`--ff-only` 遇到本地改动冲突会拒绝合并而不是覆盖。其他安装方式提供 Release 页面入口。GitHub API 限流或不可达时自动回退到 Release 网页重定向取版本号，不消耗 API 配额；版本比对只看当前运行实例与 GitHub Release，不读取插件市场索引。
 - **分层自检**：同卡片中的「运行自检」依次检查插件版本、Magpie 连接、引擎 PID、代理端口、MITM 证书链路、网关目录，以及可选的极短模型请求（默认勾选，可能计费）。结果以检查表显示并给出失败层；它覆盖到模型层，Grok Build 的 Bidi/RunSSE 原生往返仍由构建侧的 `magpie_smoke` 示例覆盖。
-- **Grok Build 版本**：控制台读取本机 Grok Build 安装版本，与已实测范围 3.28.x–3.33.30 比较；超出范围显示「未验证」并提示先运行自检。
+- **Grok Build 版本**：控制台读取本机 Grok Build 安装版本，与已实测范围 3.28.x–3.34.19 比较；超出范围显示「未验证」并提示先运行自检。
 
 控制服务只监听 `127.0.0.1:3580`（可在引导页修改，约 2 秒切换），每次启动生成随机口令，并校验 `Host` 与 `Origin`。它由 Magpie 插件宿主拉起，**后台桥接停止时仍能点「启动」**。`magpie web`（浏览器远程）下无法访问本机环回地址，控制台不可用。顶部「刷新页面」右侧的 GitHub 链接通过本机默认浏览器打开本项目仓库；地址取自 `package.json` 的 `homepage` / `repository`，未配置时自动隐藏。
 
@@ -404,7 +405,7 @@ git merge --ff-only v0.3.0
 bash setup.command
 ```
 
-本版复用原生引擎 0.2.24，无需编译 Rust。更新后在远程 IDE 窗口执行 **Developer: Reload Window**。要回退，先停止本版桥接以恢复原设置，再切回原安装来源和版本，重新启动并重载窗口。
+源码版复用原生引擎 0.2.26，无需编译 Rust。更新后在远程 IDE 窗口执行 **Developer: Reload Window**。要回退，先停止本版桥接以恢复原设置，再切回原安装来源和版本，重新启动并重载窗口。
 
 ### 3.8 卸载
 
@@ -551,11 +552,11 @@ Windows 的 Grok Build 不会解析登录 shell 环境（日志中的 `resolveSh
 
 1. 在本机启动桥接，确认本地 IDE 可以正常对话。
 2. 在已经打开的远程 IDE 窗口执行 `Developer: Reload Window`。Agent Host 启动时才读取路由设置。
-3. 在右侧 Agent 新建对话，选 Magpie 模型发送短消息。检查本机控制台的最近调用或 `engine.log` 中的 `routing Cursor Run` 和 `Run ended`。
+3. 在右侧 Agent 新建对话，选 Magpie 模型并[设置推理强度](#341-推理强度-effort)，发送短消息。展开本机控制台的「推理强度」刷新最近调用，或检查 `engine.log` 中的 `routing Cursor Run` 和 `Run ended`。
 
 本地窗口忽略该选项。默认档案和已关联 Remote-SSH 工作区的命名档案会分别读取用户设置。桥接只在已有的命名档案设置文件中管理这一个键，使用共享设置的档案沿用默认档案。改动会影响同一档案下支持此选项的远程 IDE 窗口。
 
-桥接保留显式的 `never` 和 `always`，连接期间手动修改或删除此项也会保留。断开时恢复桥接改过的值，已打开的窗口需再次重载。若某台主机仍失败，请检查远程设置和工作区设置是否覆盖了本机选项。
+桥接保留显式的 `never` 和 `always`；连接期间改成其他值或删除此项也会保留，断开时恢复桥接改过的值，已打开的窗口需再次重载。若某个档案的 `settings.json` 不可写，本次连接会跳过该档案并在日志中提示，重新连接后重试，其余接管不受影响。若某台主机仍失败，请检查远程设置和工作区设置是否覆盖了本机选项。
 
 此功能依赖编辑器内置的 [AgentService 本机路由](https://forum.cursor.com/t/cant-use-cursor-agent-with-ssh/171811)，不适用于远程 CLI。Private Inference 环境会忽略 `always`。独立 [Agents Window](https://forum.cursor.com/t/stuck-on-reconnecting-your-message-will-send-once-connected-while-connected-to-ssh-or-container/180082) 与 IDE 右侧 Agent 的网络路径可能不同。
 
@@ -611,8 +612,8 @@ Windows 的 Grok Build 不会解析登录 shell 环境（日志中的 `resolveSh
 `scripts/build-native.sh` 做的事：
 
 ```text
-1. git clone --branch engine-0.2.24 --depth 1 kingchen95272025/cursor-byok-enhanced
-2. 校验 HEAD == a2a613c5a33a453280405be91bafea28d62ddf58
+1. git clone --branch engine-0.2.26 --depth 1 kingchen95272025/cursor-byok-enhanced
+2. 校验 HEAD == bdbb61756e514f135f8be4882e6e31a740888a99
 3. cargo build --release --locked -p cursor-server --bin cursor-magpie-bridge
 4. 复制到 bin/，校验 --version 与 integrity.json 的 engineVersion 一致
 5. 重写 integrity.json（version + engine + platforms.darwin-arm64 + engineAssets.darwin-arm64）
@@ -688,8 +689,8 @@ cargo fmt --all && cargo clippy -p cursor-server --all-targets -- -D warnings
 cargo test -p cursor-server
 
 # 2. 提交、提升引擎版本并打标签
-git tag -a engine-0.2.24 -m "cursor-byok-enhanced engine 0.2.24"
-git push origin main engine-0.2.24
+git tag -a engine-0.2.26 -m "cursor-byok-enhanced engine 0.2.26"
+git push origin main engine-0.2.26
 
 # 3. 回到本仓库更新四个构建脚本与 CI 的固定标签/commit
 #    scripts/build-native*.sh、.github/workflows/test.yml

@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- 同步上游 0.2.73，包含 Remote-SSH 只读档案兼容与设置键校验、Agent Review 和原生引擎 0.2.26。
+
 - 控制台按本机系统显示 Cursor 输入框的 Effort 切换快捷键，并提示如何用鼠标从模型菜单选择档位。已有版本的推理档位、默认值和请求协议保持不变。
 - 在「推理强度」面板按需显示最近 5 次调用的模型、请求档位和时间。轻量模式隐藏历史记录，避免把旧记录当作当前请求。
 - `GET /api/calls` 增加 `reasoningEffort`。旧数据库缺少该字段时返回 `null`，仍保留模型、耗时和用量。
@@ -33,6 +35,35 @@ github:blacker521/magpie-agent-cursor-bridge-enhanced#v0.3.0
 
 - 在 macOS、Grok Build 3.33.23 与 Linux GPU 服务器组成的 Remote-SSH 环境中，右侧 Agent 收到预期回复。本机引擎记录了 HTTP 200、11 个流式事件和 `Completed`。
 - macOS 上执行 `node --test test/*.test.js`，325 项通过，24 项跳过，0 项失败。Windows 和 Linux 桌面端未做本轮实机验证。
+
+## 0.2.73（Remote-SSH 窗口的 Agent 经本机 Magpie 推理）
+
+- **Remote-SSH 本机路由（PR #27，感谢 @blacker521）**：桥接连接后把缺省或为 `auto` 的 `cursorAgentHost.remoteInferenceRoute` 临时设为 `always`，远端 Agent Host 通过编辑器已有连接把 AgentService 请求交回本机，再由本机代理转给 Magpie；文件操作与终端命令仍在远程工作区执行，无需在服务器安装 Magpie 或做反向端口转发。
+- **覆盖范围**：默认档案与已关联 SSH 工作区的命名档案分别处理；`workbench.settings.applyToAllProfiles` 共享设置时沿用默认档案；显式 `never` / `always` 不覆盖；连接期间改成其他值或删除会保留。该键仅在 Agent Host 启动时读取，远程窗口需执行一次 `Developer: Reload Window`。
+- **评审修复**：命名档案的 `settings.json` 不可写时改为跳过并在日志提示，不再抛错暂停整个桥接（重连后重试）；拒绝 `__proto__` 作为档案 id，journal 查询改用 `Object.hasOwn`，避免原型键导致恢复记录丢失。
+- **兼容范围**：Grok Build（Cursor）已实测范围扩展到 3.28.x–3.34.19（3.34.19 已验证）。
+- **边界**：Private Inference 环境忽略 `always`；独立 Agents Window 与远程 CLI 不适用；Cursor 说明该键同时作用于 WSL 与容器，本次仅实机验证 Remote-SSH。
+- **引擎**：不变（0.2.26），`engineAssets` 继续指向 `v0.2.72` 的资产。
+- **测试**：新增 Remote-SSH 路由 9 个用例（逐字恢复、共享设置、新关联档案、端口变化、升级接管、手动覆盖、不可写降级、保留键）；全量 `node --test` 通过。
+- 版本号升至 0.2.73。
+
+## 0.2.72（Agent Review 支持 Magpie 模型）
+
+- **控制台新增「Agent Review 模型」**：可在「官方模型（官方计费）」与「Magpie 模型（本地 review）」之间切换，并为后者全局指定一个 Magpie 模型；保存后引擎自动重启生效。
+- **本地 review（引擎 0.2.26）**：桥接引擎本地服务 `StreamBugBotAgenticSSE`，读取 diff 与上下文文件，调用所选 Magpie 模型并返回问题列表；输入按 600K 字符预算裁剪，避免超出模型上下文。
+- **多轮工具协议**：支持 read/grep/ls 的 exec 往返与多轮迭代；当前 Cursor 客户端只回心跳、不执行本地工具时，15 秒后降级为直接输出结论（约 30 秒完成），不再多轮空等。
+- **边界**：官方模式保持原有行为（官方模型与计费）；Magpie 模式在无工具执行时结论基于 diff 与上下文，深度可能弱于官方 bugbot。
+- **引擎**：升级至 0.2.26，五平台重建，`engineAssets` 指向 `v0.2.72`。
+- 版本号升至 0.2.72。
+
+## 0.2.71（修复 Agent Review 一直 Reviewing）
+
+- **问题**：使用桥接时点「Agent Review」，界面一直停在 `Reviewing your changes...`（issue #26）。根因是 Cursor 的 bugbot 通过 `BidiAppend` 上传 `StreamBugBotAgenticClientMessage`，引擎按 Run 会话的 `AgentClientMessage` 解码失败后返回 400，配对的下行 SSE 永远等不到 start。
+- **修复（引擎 0.2.25）**：无法解码为 `AgentClientMessage` 的 `BidiAppend` 原样转发 Cursor 上游，并把该 `request_id` 标记为 upstream 路由，同一会话后续消息（KV / exec 结果）不再被误判为本地 Run；空载荷或非法编码的请求仍按本地 400 处理。
+- **边界**：Agent Review 使用 Cursor 官方模型（默认 `claude-sonnet-5-thinking-high`）与官方计费，Magpie 不参与；没有官方权益的账号会收到上游的明确错误，不再无限等待。
+- **引擎**：升级至 0.2.25，五平台重建，`engineAssets` 指向 `v0.2.71`。
+- **测试**：引擎新增 `tests/agent_review.rs`（bugbot 载荷转发上游、可解码消息不泄漏上游、bugbot 载荷不能解码为 `AgentClientMessage`）；`cargo clippy -D warnings` 与全量测试通过。
+- 版本号升至 0.2.71。
 
 ## 0.2.70（一键升级改为后台安装，修复 Release 说明链接）
 
